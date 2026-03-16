@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Attendance Log Converter</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --success: #059669;
+            --bg: #f8fafc;
+        }
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background-color: var(--bg);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+        .container {
+            background: white;
+            padding: 40px;
+            border-radius: 16px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.05);
+            width: 100%;
+            max-width: 450px;
+            text-align: center;
+        }
+        h2 { color: #1e293b; margin-bottom: 8px; font-size: 24px; }
+        p { color: #64748b; font-size: 14px; margin-bottom: 24px; }
+
+        .upload-area {
+            border: 2px dashed #cbd5e1;
+            padding: 30px;
+            border-radius: 12px;
+            margin-bottom: 24px;
+            transition: 0.3s;
+            background: #fbfcfe;
+        }
+        .upload-area:hover { border-color: var(--primary); background: #f0f7ff; }
+        
+        input[type="file"] {
+            width: 100%;
+            cursor: pointer;
+            color: #64748b;
+        }
+
+        button {
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            padding: 14px 28px;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            width: 100%;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        button:hover { background-color: #1d4ed8; transform: translateY(-1px); }
+        button:active { transform: translateY(0); }
+
+        .footer {
+            margin-top: 30px;
+            font-size: 13px;
+            color: #94a3b8;
+        }
+        .developer-name {
+            color: #475569;
+            font-weight: 700;
+            text-decoration: none;
+            display: block;
+            margin-top: 5px;
+        }
+        #status {
+            margin-top: 15px;
+            font-size: 14px;
+            display: none;
+        }
+        .success-text { color: var(--success); font-weight: 500; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Attendance Converter</h2>
+    <p>Upload Excel to generate Payroll Text Log</p>
+    
+    <div class="upload-area">
+        <input type="file" id="excelUpload" accept=".xlsx, .xls" />
+    </div>
+
+    <button onclick="handleConversion()">Generate & Download</button>
+
+    <div id="status"></div>
+
+    <div class="footer">
+        © 2026 Friends Knittings Limited
+        <span class="developer-name">Developed By Mahamudul Hasan (MIS)</span>
+    </div>
+</div>
+
+<script>
+    function handleConversion() {
+        const fileInput = document.getElementById('excelUpload');
+        const status = document.getElementById('status');
+
+        if (!fileInput.files[0]) {
+            alert("Please select an Excel file first!");
+            return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            const data = new Uint8Array(e.target.result);
+            const wb = XLSX.read(data, { type: 'array' });
+            const sheet = wb.Sheets[wb.SheetNames[0]];
+            const rows = XLSX.utils.sheet_to_json(sheet, { header: 1 });
+
+            let output = "";
+            for (let i = 1; i < rows.length; i++) {
+                let id = rows[i][0];       // Col A
+                let dateRaw = rows[i][1];  // Col B
+                let inTime = rows[i][2];   // Col C
+                let outTime = rows[i][3];  // Col D
+
+                if (id && dateRaw) {
+                    let formattedDate = formatDate(dateRaw);
+                    if (inTime) output += `[${formattedDate}-${formatTime(inTime)}]${id}\n`;
+                    if (outTime) output += `[${formattedDate}-${formatTime(outTime)}]${id}\n`;
+                }
+            }
+
+            if (output) {
+                downloadFile(output);
+                status.innerHTML = '<span class="success-text">✔ File Generated Successfully!</span>';
+                status.style.display = 'block';
+            }
+        };
+        reader.readAsArrayBuffer(fileInput.files[0]);
+    }
+
+    function formatDate(val) {
+        if (typeof val === 'number') {
+            let dObj = XLSX.SSF.parse_date_code(val);
+            return `${dObj.y}/${String(dObj.m).padStart(2, '0')}/${String(dObj.d).padStart(2, '0')}`;
+        }
+        // Handle "15-Mar-2026" or similar
+        let d = new Date(val);
+        if (!isNaN(d.getTime())) {
+            return `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}`;
+        }
+        return val;
+    }
+
+    function formatTime(val) {
+        if (typeof val === 'number') {
+            let timeStr = val.toFixed(2).toString();
+            let p = timeStr.split('.');
+            return `${p[0].padStart(2, '0')}:${(p[1] || '00').padEnd(2, '0')}:00`;
+        }
+        return String(val);
+    }
+
+    function downloadFile(txt) {
+        const blob = new Blob([txt], { type: 'text/plain' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = "Attendance_Log.txt";
+        a.click();
+    }
+</script>
+
+</body>
+</html>
